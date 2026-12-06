@@ -327,7 +327,7 @@ function tokKey(nome){const n=String(nome||'').toLowerCase().normalize('NFD').re
 function simImg(x){const v=x.img||('tok:'+tokKey(x.nome));return v.startsWith('tok:')?(TOKENS[v.slice(4)]||''):v}
 const simPic=(x,sz)=>{const u=simImg(x);return u?`<img class="tok" src="${u}" alt="" width="${sz}" height="${sz}">`:`<span class="tok none" style="width:${sz}px;height:${sz}px"></span>`};
 const SESSOES_SEED=[];
-const APP_VERSION='1.31.0',APP_BUILD='10/11/2026';
+const APP_VERSION='1.31.4',APP_BUILD='10/11/2026';
 const SIMBOLISMO_DESC='Sempre que adquirir este poder, aprenda dois símbolos (pp. 144-147).\nVocê pode ter até (NP + 1) símbolos ativos ao mesmo tempo; se criar mais símbolos além desse limite, antes deve escolher um de seus símbolos ativos para destruir.\nVocê pode fazer a ação Inventário e gastar 2 PI para criar um dos símbolos que aprendeu e escolher um: aplicar esse símbolo em si mesmo; ou aplicar esse símbolo num aliado que você consegue ver; ou fazer um ataque livre usando uma arma equipada. Esse ataque não causa dano, mas você aplica uma cópia do símbolo escolhido a cada inimigo que atingir (cada cópia conta como um símbolo individual para seu limite de (NP + 1) símbolos ativos).';
 function migrate(s){
   const v0=s.v||1;
@@ -384,8 +384,10 @@ function maestriaPrec(w){ // Maestria com Armas à Distância / Corpo a Corpo: b
   const al=normK(w.alcance),dist=/dist/.test(al),corpo=/corpo/.test(al);if(!dist&&!corpo)return 0;
   let n=0;S.classes.forEach(c=>c.poderes.forEach(p=>{const k=normK(p.nome);if(k.includes('maestria')&&(dist?k.includes('distancia'):k.includes('corpo')))n+=num(p.np)}));return n}
 function precTot(w){return num(w.pm)+maestriaPrec(w)}
-function precText(w){const m=precTot(w);return '['+String(w.pa).toUpperCase()+' + '+String(w.pb).toUpperCase()+']'+(m?' '+(m>0?'+':'−')+Math.abs(m):'')}
-function precDice(w,d){const m=precTot(w);return 'd'+d.dice[w.pa]+' + d'+d.dice[w.pb]+(m?' '+(m>0?'+':'−')+' '+Math.abs(m):'')}
+const sgn=n=>(n>0?'+':'−')+' '+Math.abs(n);
+function precText(w){const s=num(w.pm)+maestriaPrec(w);return '['+String(w.pa).toUpperCase()+' + '+String(w.pb).toUpperCase()+']'+(s?' '+sgn(s).replace(' ',''):'')}
+function precOrigem(w){const m=num(w.pm),k=maestriaPrec(w);return [m?sgn(m).replace(' ','')+' arma':'',k?'+'+k+' Maestria':''].filter(Boolean).join(' · ')}
+function precDice(w,d){const m=num(w.pm),k=maestriaPrec(w);return 'd'+d.dice[w.pa]+' + d'+d.dice[w.pb]+(m?' '+sgn(m)+' (arma)':'')+(k?' + '+k+' (Maestria)':'')}
 function loadState(o){o.v=o.v||1;return migrate(merge(makeDefault(),o))}
 function merge(base,src){ // completa chaves ausentes (fichas antigas ou importadas)
   if(Array.isArray(base)||typeof base!=='object'||base===null) return src===undefined?base:src;
@@ -773,12 +775,12 @@ function maosTag(d){const over=d.maos>2;return `<span class="tag ${over?'warn':'
 function precSel(i,f,w){return `<select class="f" data-b="armas.${i}.${f}" data-r="1" aria-label="Atributo da precisão">${ATTRS.map(([k,nm,ab])=>`<option value="${k}" ${w[f]===k?'selected':''}>${ab} · ${nm}</option>`).join('')}</select>`}
 function tabEquip(){
   const armas=S.armas.map((w,i)=>`<div class="item ${w.equip?'eq':''}"><div class="top">${inp(`armas.${i}.nome`,{cls:'grow',ph:'Arma'})}${tgl(`armas.${i}.equip`,'Equipada',1)}<button class="btn ico sm bad" data-act="del" data-l="armas" data-i="${i}" aria-label="Remover arma">×</button></div>
-    <div class="wsum"><div class="wb"><div class="wbox"><small>Precisão</small><b class="num">${esc(precText(w))}</b></div><div class="wbox"><small>Dano</small><b class="num">${esc(w.dano||'—')}</b></div></div>
+    <div class="wsum"><div class="wb"><div class="wbox"><small>Precisão</small><b class="num">${esc(precText(w))}</b>${(num(w.pm)||maestriaPrec(w))?`<span class="wsub">${esc(precOrigem(w))}</span>`:''}</div><div class="wbox"><small>Dano</small><b class="num">${esc(w.dano||'—')}</b></div></div>
     <div class="wt">${[w.alcance,num(w.maos)===2?'2 mãos':'1 mão',w.tipo,(w.espaco!==''&&w.espaco!=null)?'Espaço '+w.espaco:'',w.custo?w.custo+' z':''].filter(Boolean).map(x=>`<span class="tag">${esc(x)}</span>`).join('')}</div>
     ${w.notas?`<div class="wn">${esc(w.notas)}</div>`:''}</div>
     <details class="wcfg" data-i="${i}" ${(window.WCFG_OPEN||{})[i]?'open':''}><summary>Configurar arma</summary>
     <div class="stats wide">${lab('Dano',inp(`armas.${i}.dano`,{ph:'[RA + 10] Frio'}))}</div>
-    <div class="precbox"><div class="lbl">Precisão <b class="num precv">${esc(precText(w))}</b>${maestriaPrec(w)?`<span class="note">inclui +${maestriaPrec(w)} de Maestria (automático)</span>`:''}</div><div class="precrow">${lab('Atributo 1',precSel(i,'pa',w))}${lab('Atributo 2',precSel(i,'pb',w))}<div class="mod"><span class="lbl">Modificador</span>${stepper(`armas.${i}.pm`,-9,9)}</div></div></div>
+    <div class="precbox"><div class="lbl">Precisão <b class="num precv">${esc(precText(w))}</b>${maestriaPrec(w)?`<span class="note">+${maestriaPrec(w)} de Maestria somado automaticamente</span>`:''}</div><div class="precrow">${lab('Atributo 1',precSel(i,'pa',w))}${lab('Atributo 2',precSel(i,'pb',w))}<div class="mod"><span class="lbl">Modificador</span>${stepper(`armas.${i}.pm`,-9,9)}</div></div></div>
     <div class="stats" style="margin-top:8px">${lab('Alcance',inp(`armas.${i}.alcance`,{ph:'Corpo / Dist'}))}${lab('Mãos',`<select class="f" data-b="armas.${i}.maos" data-t="num" data-r="1" aria-label="Mãos"><option value="1" ${num(w.maos)!==2?'selected':''}>1 mão</option><option value="2" ${num(w.maos)===2?'selected':''}>2 mãos</option></select>`)}${lab('Espaço',inp(`armas.${i}.espaco`,{num:1}))}${lab('Tipo',inp(`armas.${i}.tipo`,{ph:'Marcial'}))}${lab('Custo (z)',inp(`armas.${i}.custo`,{num:1}))}</div>
     <div style="margin-top:8px">${ta(`armas.${i}.notas`,{ph:'Qualidades e notas',cls:'sm'})}</div></details></div>`).join('');
   const e=S.escudo,a=S.armadura;
@@ -977,7 +979,7 @@ function tabCombate(){
   const dice=ATTRS.map(([k,nm,ab])=>{const bb=num(S.attrBonus[k])/2;return `<div class="at" title="${bb?(bb>0?'+':'−')+Math.abs(bb)+(Math.abs(bb)===1?' passo':' passos'):'Sem ajuste'}"><div class="nm">${ab}</div><div class="dierow"><button class="dbtn" data-act="dieStep" data-k="${k}" data-d="-1" aria-label="Diminuir dado de ${ab}" ${d.dice[k]<=6?'disabled':''}>−</button><div class="die num ${d.pen[k]>0?'low':''}">${dieName(d.dice[k])}</div><button class="dbtn" data-act="dieStep" data-k="${k}" data-d="1" aria-label="Aumentar dado de ${ab}" ${d.dice[k]>=12?'disabled':''}>+</button></div></div>`}).join('');
   const eq=S.armas.map((w,i)=>({w,i})).filter(x=>x.w.equip);
   const weapons=eq.map(({w,i})=>`<div class="item eq"><div class="top"><b class="grow" style="font-size:17px">${esc(w.nome||'Arma')}</b></div>
-    <div class="wsum" style="margin-top:6px"><div class="wb"><div class="wbox"><small>Precisão</small><b class="num">${esc(precText(w))}</b><span class="wsub">${esc(precDice(w,d))}${maestriaPrec(w)?` · Maestria +${maestriaPrec(w)}`:''}</span></div><div class="wbox"><small>Dano</small><b class="num">${esc(w.dano||'—')}</b></div></div>
+    <div class="wsum" style="margin-top:6px"><div class="wb"><div class="wbox"><small>Precisão</small><b class="num">${esc(precText(w))}</b><span class="wsub">${esc(precDice(w,d))}</span></div><div class="wbox"><small>Dano</small><b class="num">${esc(w.dano||'—')}</b></div></div>
     <div class="wt">${[w.alcance,num(w.maos)===2?'2 mãos':'1 mão',w.tipo].filter(Boolean).map(x=>`<span class="tag">${esc(x)}</span>`).join('')}</div>
     ${w.notas?`<div class="wn wnote">${esc(w.notas)}</div>`:''}</div></div>`).join('');
   const prot=[S.escudo.equip&&S.escudo.nome?'Escudo: '+S.escudo.nome:'',S.armadura.equip&&S.armadura.nome?'Armadura: '+S.armadura.nome:''].filter(Boolean).join(' · ');
